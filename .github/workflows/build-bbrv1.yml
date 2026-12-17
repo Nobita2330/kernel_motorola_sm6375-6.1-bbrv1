@@ -13,7 +13,7 @@ jobs:
       - name: Install build tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends git ccache bc bison flex libssl-dev libelf-dev device-tree-compiler python3 python-is-python3 lld llvm clang binutils-aarch64-linux-gnu curl ca-certificates
+          sudo apt-get install -y --no-install-recommends git ccache bc bison flex libssl-dev libelf-dev dwarves device-tree-compiler python3 python-is-python3 lld llvm clang binutils-aarch64-linux-gnu curl ca-certificates
       - name: Configure TCP BBRv1 and FQ
         run: |
           mkdir -p out
