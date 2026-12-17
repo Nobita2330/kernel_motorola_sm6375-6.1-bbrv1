@@ -1,0 +1,48 @@
+name: Build Kernel 6.1 with TCP BBRv1
+
+on:
+  workflow_dispatch:
+    inputs:
+      defconfig:
+        description: "Defconfig dasar (contoh: gki_defconfig)"
+        required: true
+        default: "gki_defconfig"
+
+jobs:
+  build-bbrv1:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            git ccache bc bison flex libssl-dev libelf-dev \
+            device-tree-compiler python3 python-is-python3 \
+            lld llvm clang binutils-aarch64-linux-gnu curl ca-certificates
+
+      - name: Configure TCP BBRv1 and FQ
+        run: |
+          mkdir -p out
+          make -j$(nproc) ARCH=arm64 LLVM=1 LLVM_IAS=1 O=out "${{ inputs.defconfig }}"
+          ./scripts/config --file out/.config \
+            -e CONFIG_TCP_CONG_BBR \
+            -e CONFIG_DEFAULT_BBR \
+            -e CONFIG_NET_SCH_FQ \
+            --set-str CONFIG_DEFAULT_TCP_CONG "bbr"
+          make -j$(nproc) ARCH=arm64 LLVM=1 LLVM_IAS=1 O=out olddefconfig
+          grep -E "CONFIG_TCP_CONG_BBR|CONFIG_DEFAULT_BBR|CONFIG_DEFAULT_TCP_CONG|CONFIG_NET_SCH_FQ" out/.config
+
+      - name: Build Image
+        run: |
+          make -j$(nproc) ARCH=arm64 LLVM=1 LLVM_IAS=1 O=out Image
+
+      - name: Upload kernel Image artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sedona-6.1-bbrv1-image
+          path: out/arch/arm64/boot/Image
