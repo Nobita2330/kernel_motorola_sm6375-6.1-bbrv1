@@ -10,20 +10,38 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 1
+
       - name: Install build tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends git ccache bc bison flex libssl-dev libelf-dev dwarves device-tree-compiler python3 python-is-python3 lld llvm clang binutils-aarch64-linux-gnu curl ca-certificates
+          sudo apt-get install -y --no-install-recommends \
+            git ccache bc bison flex libssl-dev libelf-dev dwarves \
+            device-tree-compiler python3 python-is-python3 \
+            binutils-aarch64-linux-gnu curl ca-certificates tar xz-utils
+
+      - name: Setup Android Clang r547379
+        run: |
+          mkdir -p "$HOME/clang-r547379"
+          curl -fsSL "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/main/clang-r547379.tar.gz" -o /tmp/clang-r547379.tar.gz
+          tar -xzf /tmp/clang-r547379.tar.gz -C "$HOME/clang-r547379"
+          echo "$HOME/clang-r547379/bin" >> "$GITHUB_PATH"
+
       - name: Configure TCP BBRv1 and FQ
         run: |
           mkdir -p out
-          make -j$(nproc) ARCH=arm64 LLVM=1 LLVM_IAS=1 O=out gki_defconfig
-          ./scripts/config --file out/.config -e CONFIG_TCP_CONG_BBR -e CONFIG_DEFAULT_BBR -e CONFIG_NET_SCH_FQ --set-str CONFIG_DEFAULT_TCP_CONG "bbr"
-          make -j$(nproc) ARCH=arm64 LLVM=1 LLVM_IAS=1 O=out olddefconfig
-          grep -E "CONFIG_TCP_CONG_BBR|CONFIG_DEFAULT_BBR|CONFIG_DEFAULT_TCP_CONG|CONFIG_NET_SCH_FQ" out/.config
+          make -j$(nproc) ARCH=arm64 LLVM=1 LLVM_IAS=1 O=out LOCALVERSION="-android14-0-sedona+" gki_defconfig
+          ./scripts/config --file out/.config \
+            -e CONFIG_TCP_CONG_BBR \
+            -e CONFIG_DEFAULT_BBR \
+            -e CONFIG_NET_SCH_FQ \
+            --set-str CONFIG_DEFAULT_TCP_CONG "bbr"
+          make -j$(nproc) ARCH=arm64 LLVM=1 LLVM_IAS=1 O=out LOCALVERSION="-android14-0-sedona+" olddefconfig
+          grep -E "CONFIG_TCP_CONG_BBR|CONFIG_DEFAULT_BBR|CONFIG_DEFAULT_TCP_CONG|CONFIG_NET_SCH_FQ|CONFIG_LOCALVERSION" out/.config
+
       - name: Build Image
         run: |
-          make -j$(nproc) ARCH=arm64 LLVM=1 LLVM_IAS=1 O=out Image
+          make -j$(nproc) ARCH=arm64 LLVM=1 LLVM_IAS=1 O=out LOCALVERSION="-android14-0-sedona+" Image
+
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
