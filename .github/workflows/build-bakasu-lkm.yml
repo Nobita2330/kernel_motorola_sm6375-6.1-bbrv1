@@ -55,7 +55,7 @@ jobs:
             --set-str CONFIG_DEFAULT_TCP_CONG "cubic"
           make -j$(nproc) ARCH=arm64 LLVM=1 LLVM_IAS=1 O=out olddefconfig
           make -j$(nproc) ARCH=arm64 LLVM=1 LLVM_IAS=1 O=out modules_prepare
-          make -j$(nproc) ARCH=arm64 LLVM=1 LLVM_IAS=1 O=out security/selinux/flask.h security/selinux/av_permissions.h
+          mkdir -p out/security/selinux && make -j$(nproc) ARCH=arm64 LLVM=1 LLVM_IAS=1 O=out scripts/selinux/genheaders/genheaders && out/scripts/selinux/genheaders/genheaders out/security/selinux/flask.h out/security/selinux/av_permissions.h
           ls -lh out/security/selinux/flask.h out/security/selinux/av_permissions.h
 
       - name: Download Module.symvers from Build #10
