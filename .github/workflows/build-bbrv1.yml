@@ -19,11 +19,21 @@ jobs:
             device-tree-compiler python3 python-is-python3 \
             binutils-aarch64-linux-gnu curl ca-certificates tar xz-utils
 
+      - name: Cache Android Clang r547379
+        id: cache-clang
+        uses: actions/cache@v4
+        with:
+          path: ~/clang-r547379
+          key: clang-r547379-v1
+
       - name: Setup Android Clang r547379
         run: |
-          mkdir -p "$HOME/clang-r547379"
-          curl -fsSL "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/main/clang-r547379.tar.gz" -o /tmp/clang-r547379.tar.gz
-          tar -xzf /tmp/clang-r547379.tar.gz -C "$HOME/clang-r547379"
+          if [ "${{ steps.cache-clang.outputs.cache-hit }}" != "true" ]; then
+            mkdir -p "$HOME/clang-r547379"
+            curl -fSL --retry 5 --retry-delay 5 "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/main/clang-r547379.tar.gz" -o /tmp/clang-r547379.tar.gz
+            tar -xzf /tmp/clang-r547379.tar.gz -C "$HOME/clang-r547379"
+            rm -f /tmp/clang-r547379.tar.gz
+          fi
           echo "$HOME/clang-r547379/bin" >> "$GITHUB_PATH"
 
       - name: Configure tcp_bbr.ko as module
