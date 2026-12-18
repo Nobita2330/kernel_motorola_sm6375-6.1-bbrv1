@@ -26,19 +26,20 @@ jobs:
           tar -xzf /tmp/clang-r547379.tar.gz -C "$HOME/clang-r547379"
           echo "$HOME/clang-r547379/bin" >> "$GITHUB_PATH"
 
-      - name: Configure from lunaris_ori.config + TCP BBRv1
+      - name: Configure from lunaris_ori.config + TCP BBRv1 (non-default)
         run: |
           mkdir -p out
           cp lunaris_ori.config out/.config
           ./scripts/config --file out/.config \
             -e CONFIG_TCP_CONG_BBR \
-            -e CONFIG_DEFAULT_BBR \
+            -e CONFIG_DEFAULT_CUBIC \
+            -d CONFIG_DEFAULT_BBR \
             -e CONFIG_NET_SCH_FQ \
             -d CONFIG_LOCALVERSION_AUTO \
             --set-str CONFIG_LOCALVERSION "-android14-0-sedona" \
-            --set-str CONFIG_DEFAULT_TCP_CONG "bbr"
+            --set-str CONFIG_DEFAULT_TCP_CONG "cubic"
           make -j$(nproc) ARCH=arm64 LLVM=1 LLVM_IAS=1 O=out olddefconfig
-          grep -E "CONFIG_TCP_CONG_BBR|CONFIG_DEFAULT_BBR|CONFIG_DEFAULT_TCP_CONG|CONFIG_NET_SCH_FQ|CONFIG_LOCALVERSION|CONFIG_MODVERSIONS" out/.config
+          grep -E "CONFIG_TCP_CONG_BBR|CONFIG_DEFAULT_BBR|CONFIG_DEFAULT_CUBIC|CONFIG_DEFAULT_TCP_CONG|CONFIG_NET_SCH_FQ|CONFIG_LOCALVERSION|CONFIG_MODVERSIONS" out/.config
 
       - name: Build Image
         run: |
