@@ -31,6 +31,7 @@ jobs:
           mkdir -p out
           cp lunaris_ori.config out/.config
           ./scripts/config --file out/.config \
+            -e CONFIG_TCP_CONG_ADVANCED \
             -m CONFIG_TCP_CONG_BBR \
             -e CONFIG_DEFAULT_CUBIC \
             -d CONFIG_DEFAULT_BBR \
