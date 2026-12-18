@@ -1,4 +1,4 @@
-name: Build Kernel 6.1 BBRv1
+name: Build Kernel 6.1 tcp_bbr.ko
 
 on:
   workflow_dispatch:
@@ -26,12 +26,12 @@ jobs:
           tar -xzf /tmp/clang-r547379.tar.gz -C "$HOME/clang-r547379"
           echo "$HOME/clang-r547379/bin" >> "$GITHUB_PATH"
 
-      - name: Configure from lunaris_ori.config + TCP BBRv1 (non-default)
+      - name: Configure tcp_bbr.ko as module
         run: |
           mkdir -p out
           cp lunaris_ori.config out/.config
           ./scripts/config --file out/.config \
-            -e CONFIG_TCP_CONG_BBR \
+            -m CONFIG_TCP_CONG_BBR \
             -e CONFIG_DEFAULT_CUBIC \
             -d CONFIG_DEFAULT_BBR \
             -e CONFIG_NET_SCH_FQ \
@@ -39,14 +39,18 @@ jobs:
             --set-str CONFIG_LOCALVERSION "-android14-0-sedona" \
             --set-str CONFIG_DEFAULT_TCP_CONG "cubic"
           make -j$(nproc) ARCH=arm64 LLVM=1 LLVM_IAS=1 O=out olddefconfig
-          grep -E "CONFIG_TCP_CONG_BBR|CONFIG_DEFAULT_BBR|CONFIG_DEFAULT_CUBIC|CONFIG_DEFAULT_TCP_CONG|CONFIG_NET_SCH_FQ|CONFIG_LOCALVERSION|CONFIG_MODVERSIONS" out/.config
+          grep -E "CONFIG_TCP_CONG_BBR|CONFIG_DEFAULT_TCP_CONG|CONFIG_NET_SCH_FQ|CONFIG_LOCALVERSION|CONFIG_MODVERSIONS" out/.config
 
-      - name: Build Image
+      - name: Build vmlinux and tcp_bbr.ko
         run: |
-          make -j$(nproc) ARCH=arm64 LLVM=1 LLVM_IAS=1 O=out Image
+          make -j$(nproc) ARCH=arm64 LLVM=1 LLVM_IAS=1 O=out Image net/ipv4/tcp_bbr.ko
+          modinfo out/net/ipv4/tcp_bbr.ko || true
+          ls -lh out/net/ipv4/tcp_bbr.ko
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: sedona-6.1-bbrv1-image
-          path: out/arch/arm64/boot/Image
+          name: sedona-tcp-bbr-ko
+          path: |
+            out/net/ipv4/tcp_bbr.ko
+            out/Module.symvers
