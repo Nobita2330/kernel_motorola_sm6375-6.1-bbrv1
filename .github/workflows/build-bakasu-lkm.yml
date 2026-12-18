@@ -1,0 +1,92 @@
+name: Build BakaSU LKM (kernelsu.ko)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  build-bakasu:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            git ccache bc bison flex libssl-dev libelf-dev dwarves \
+            device-tree-compiler python3 python-is-python3 \
+            binutils-aarch64-linux-gnu curl ca-certificates tar xz-utils
+
+      - name: Cache Android Clang r547379
+        id: cache-clang
+        uses: actions/cache@v4
+        with:
+          path: ~/clang-r547379
+          key: clang-r547379-v1
+
+      - name: Setup Android Clang r547379
+        run: |
+          if [ "${{ steps.cache-clang.outputs.cache-hit }}" != "true" ]; then
+            mkdir -p "$HOME/clang-r547379"
+            curl -fSL --retry 5 --retry-delay 5 "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/main/clang-r547379.tar.gz" -o /tmp/clang-r547379.tar.gz
+            tar -xzf /tmp/clang-r547379.tar.gz -C "$HOME/clang-r547379"
+            rm -f /tmp/clang-r547379.tar.gz
+          fi
+          echo "$HOME/clang-r547379/bin" >> "$GITHUB_PATH"
+
+      - name: Prepare kernel config & headers
+        run: |
+          mkdir -p out
+          cp lunaris_ori.config out/.config
+          ./scripts/config --file out/.config \
+            -e CONFIG_TCP_CONG_ADVANCED \
+            -m CONFIG_TCP_CONG_BBR \
+            -e CONFIG_DEFAULT_CUBIC \
+            -d CONFIG_DEFAULT_BBR \
+            -e CONFIG_NET_SCH_FQ \
+            -d CONFIG_LOCALVERSION_AUTO \
+            --set-str CONFIG_LOCALVERSION "-android14-0-sedona" \
+            --set-str CONFIG_DEFAULT_TCP_CONG "cubic"
+          make -j$(nproc) ARCH=arm64 LLVM=1 LLVM_IAS=1 O=out olddefconfig
+          make -j$(nproc) ARCH=arm64 LLVM=1 LLVM_IAS=1 O=out modules_prepare
+
+      - name: Download Module.symvers from Build #10
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p /tmp/bbr-artifact
+          gh run download 50249707644 -n sedona-tcp-bbr-ko -D /tmp/bbr-artifact
+          find /tmp/bbr-artifact -name "Module.symvers" -exec cp {} out/Module.symvers \;
+          ls -lh out/Module.symvers
+
+      - name: Clone BakaSU
+        run: |
+          git clone --depth=1 https://github.com/Baka-SU/BakaSU.git "$GITHUB_WORKSPACE/BakaSU"
+          echo "KSU_VERSION=$(git -C "$GITHUB_WORKSPACE/BakaSU" rev-list --count HEAD)" >> "$GITHUB_ENV"
+
+      - name: Build kernelsu.ko
+        run: |
+          make -j$(nproc) \
+            ARCH=arm64 \
+            LLVM=1 \
+            LLVM_IAS=1 \
+            O=out \
+            M="$GITHUB_WORKSPACE/BakaSU/kernel" \
+            KBUILD_EXTRA_SYMBOLS="$GITHUB_WORKSPACE/out/Module.symvers" \
+            CONFIG_KSU=m \
+            KSU_GIT_VERSION="$KSU_VERSION" \
+            modules
+          ls -lh "$GITHUB_WORKSPACE/BakaSU/kernel/kernelsu.ko"
+          modinfo "$GITHUB_WORKSPACE/BakaSU/kernel/kernelsu.ko" | grep -E "filename|vermagic|depends" || true
+
+      - name: Upload kernelsu.ko artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: bakasu-lkm-fogos
+          path: BakaSU/kernel/kernelsu.ko
