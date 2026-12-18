@@ -26,21 +26,23 @@ jobs:
           tar -xzf /tmp/clang-r547379.tar.gz -C "$HOME/clang-r547379"
           echo "$HOME/clang-r547379/bin" >> "$GITHUB_PATH"
 
-      - name: Configure TCP BBRv1 and FQ
+      - name: Configure from lunaris_ori.config + TCP BBRv1
         run: |
           mkdir -p out
-          make -j$(nproc) ARCH=arm64 LLVM=1 LLVM_IAS=1 O=out LOCALVERSION="-android14-0-sedona+" gki_defconfig
+          cp lunaris_ori.config out/.config
           ./scripts/config --file out/.config \
             -e CONFIG_TCP_CONG_BBR \
             -e CONFIG_DEFAULT_BBR \
             -e CONFIG_NET_SCH_FQ \
+            -d CONFIG_LOCALVERSION_AUTO \
+            --set-str CONFIG_LOCALVERSION "-android14-0-sedona" \
             --set-str CONFIG_DEFAULT_TCP_CONG "bbr"
-          make -j$(nproc) ARCH=arm64 LLVM=1 LLVM_IAS=1 O=out LOCALVERSION="-android14-0-sedona+" olddefconfig
-          grep -E "CONFIG_TCP_CONG_BBR|CONFIG_DEFAULT_BBR|CONFIG_DEFAULT_TCP_CONG|CONFIG_NET_SCH_FQ|CONFIG_LOCALVERSION" out/.config
+          make -j$(nproc) ARCH=arm64 LLVM=1 LLVM_IAS=1 O=out olddefconfig
+          grep -E "CONFIG_TCP_CONG_BBR|CONFIG_DEFAULT_BBR|CONFIG_DEFAULT_TCP_CONG|CONFIG_NET_SCH_FQ|CONFIG_LOCALVERSION|CONFIG_MODVERSIONS" out/.config
 
       - name: Build Image
         run: |
-          make -j$(nproc) ARCH=arm64 LLVM=1 LLVM_IAS=1 O=out LOCALVERSION="-android14-0-sedona+" Image
+          make -j$(nproc) ARCH=arm64 LLVM=1 LLVM_IAS=1 O=out Image
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
